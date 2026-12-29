@@ -1,3 +1,6 @@
+[![Chrome Web Store workflow](https://github.com/learn2reid/bookmark-pro/actions/workflows/chrome-store.yml/badge.svg)](https://github.com/learn2reid/bookmark-pro/actions/workflows/chrome-store.yml)
+[![View Bookmark Pro in the Chrome Web Store](https://img.shields.io/badge/Chrome_Web_Store-View_extension-1967D2?logo=chromewebstore&logoColor=white)](https://chromewebstore.google.com/detail/bookmark-pro/mnflenlaoedijiilhimgcgndofcaofkh)
+
 # Bookmark Pro
 
 Open the extension to add or edit a native Chrome bookmark. Type immediately to search folder names and paths. Use the arrow keys to highlight a result and Enter to select it. Tab selects it too and moves on. Highlighted page text is included in the suggested title for new bookmarks when available.
