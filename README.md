@@ -18,24 +18,6 @@ To save copies, select a main folder, then click **+ Also save to** once. Search
 
 Use the sliders button to choose System, Light, or Dark and show 0 to 20 recent folders. The default is eight alternatives, excluding the selected folder. Chrome folder modification times and local saves determine the order. Settings and recent folder usage stay in this browser profile.
 
-## Changelog
-
-### [v2.3.0](https://github.com/learn2reid/bookmark-pro/compare/v2.2.0...v2.3.0)
-
-**Save one page to multiple folders.** Choose **+ Also save to** to add destinations. Open **Saved in N folders** to see every copy or remove one without affecting the rest.
-
-* Edit a title or URL across copies with **Update all**. Changing only the URL preserves each copy’s title.
-* Avoid duplicate bookmarks when editing URLs. Links with different fragments, such as `#overview` and `#pricing`, stay separate.
-* Press Tab to select the highlighted folder and move to the next field.
-* Retry a partially completed save without repeating successful changes or overwriting copies that changed elsewhere.
-* Open the popup even when a page responds slowly. Bookmark Pro now checks for selected text only when adding a new bookmark, and only in the active page’s main frame.
-
-### [v2.2.0](https://github.com/learn2reid/bookmark-pro/tree/v2.2.0)
-
-* Choose Light, Dark or System to follow your device’s appearance.
-* Show up to 20 recent folders, or set the count to zero to hide them.
-* Use keyboard shortcuts to focus the title, URL or folder and save directly from search results.
-
 ## Permissions
 
 Bookmark Pro uses `bookmarks` to manage your saved links and `activeTab` to read the current tab when you open the popup. For new bookmarks, `scripting` reads selected text once in the main frame. Selection inside embedded frames is excluded. When the page restricts access or responds too late, the usual page title remains available.
