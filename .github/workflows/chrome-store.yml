@@ -1,0 +1,107 @@
+name: Chrome Web Store
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      check_store:
+        description: Verify Chrome Web Store access (read only)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chrome-store-bookmark-pro
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.repository == 'learn2reid/bookmark-pro' && !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Validate and package the extension
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version=$(jq -er '.version' manifest.json)
+          [[ "$version" =~ ^[0-9]+(\.[0-9]+){0,3}$ ]] || exit 1
+          if [[ "$GITHUB_EVENT_NAME" == release && "$TAG" != "v$version" ]]; then
+            echo "::error::Expected release tag v$version to match manifest.json"
+            exit 1
+          fi
+          node --test
+          bash package.sh
+          package="bookmark-pro-$version.zip"
+          mv bookmark-pro.zip "$package"
+          echo "PACKAGE=$package" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          path: ${{ env.PACKAGE }}
+          archive: false
+          if-no-files-found: error
+
+      - name: Check store configuration
+        if: github.event_name == 'release' || (inputs.check_store && github.ref == 'refs/heads/main')
+        env:
+          PUBLISHER: ${{ vars.CWS_PUBLISHER_ID }}
+          HAS_KEY: ${{ secrets.CWS_SERVICE_ACCOUNT_JSON != '' }}
+        run: |
+          if [[ ! "$PUBLISHER" =~ ^[A-Za-z0-9_-]+$ || "$HAS_KEY" != true ]]; then
+            echo "::error::Configure CWS_PUBLISHER_ID and CWS_SERVICE_ACCOUNT_JSON as described in README.md"
+            exit 1
+          fi
+
+      - name: Install Google authentication library
+        if: github.event_name == 'release' || (inputs.check_store && github.ref == 'refs/heads/main')
+        run: |
+          python3 -m venv "$RUNNER_TEMP/store-auth"
+          "$RUNNER_TEMP/store-auth/bin/pip" install 'google-auth[requests]==2.48.0'
+
+      - name: Authenticate with the service account
+        if: github.event_name == 'release' || (inputs.check_store && github.ref == 'refs/heads/main')
+        id: google
+        env:
+          SERVICE_ACCOUNT: ${{ secrets.CWS_SERVICE_ACCOUNT_JSON }}
+        run: |
+          "$RUNNER_TEMP/store-auth/bin/python" -I - <<'PY'
+          import json, os
+          from google.auth.transport.requests import Request
+          from google.oauth2 import service_account
+
+          key = json.loads(os.environ.pop("SERVICE_ACCOUNT"))
+          key["token_uri"] = "https://oauth2.googleapis.com/token"
+          scope = "https://www.googleapis.com/auth/chromewebstore"
+          if os.environ["GITHUB_EVENT_NAME"] != "release":
+              scope += ".readonly"
+          credentials = service_account.Credentials.from_service_account_info(key, scopes=[scope])
+          credentials.refresh(Request())
+          print(f"::add-mask::{credentials.token}")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"access_token={credentials.token}", file=output)
+          PY
+
+      - name: Verify access to Bookmark Pro
+        if: github.event_name == 'workflow_dispatch' && inputs.check_store && github.ref == 'refs/heads/main'
+        env:
+          TOKEN: ${{ steps.google.outputs.access_token }}
+          PUBLISHER: ${{ vars.CWS_PUBLISHER_ID }}
+        run: |
+          curl --silent --show-error --fail-with-body --max-time 30 \
+            -H "Authorization: Bearer $TOKEN" \
+            "https://chromewebstore.googleapis.com/v2/publishers/$PUBLISHER/items/mnflenlaoedijiilhimgcgndofcaofkh:fetchStatus" |
+            jq -e 'if .error then error(.error.message) else {published: .publishedItemRevisionStatus.state, submitted: .submittedItemRevisionStatus.state} end'
+
+      - name: Upload and submit for automatic publication after review
+        if: github.event_name == 'release'
+        env:
+          TOKEN: ${{ steps.google.outputs.access_token }}
+          PUBLISHER: ${{ vars.CWS_PUBLISHER_ID }}
+        run: bash .github/publish.sh

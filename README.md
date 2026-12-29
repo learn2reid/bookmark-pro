@@ -18,3 +18,32 @@ Load this directory unpacked from chrome://extensions in Developer mode. Check c
 Run `node --test` and `bash package.sh` with Node 22 or newer and zip/unzip available. The GitHub workflow runs those checks on pull requests, pushes to main and dev, and manual runs. Extract bookmark-pro.zip from the workflow artifact for manual upload. No publishing credentials are needed.
 
 Original extension design & development by Jeff Vlahos [jeffvlahos.com](mailto:jeffvlahos.com)
+
+## Chrome Web Store releases
+
+Publish a stable GitHub release with a tag matching the manifest version, such as
+`v2.2.1` for `2.2.1`. Increase the version for each update. The workflow builds
+the tagged commit, saves a downloadable ZIP in Actions, and submits it for
+automatic publication after Google review. Drafts, prereleases and tag pushes
+alone do not submit. Space releases out so the previous review finishes first.
+
+Use **Actions → Chrome Web Store → Run workflow** for a package-only test.
+On `main`, select **Verify Chrome Web Store access** to also check the listing
+with a read-only token. Manual runs never submit an update.
+Existing releases are unaffected. If configuration was missing, configure it
+and rerun the failed release job. If an upload succeeded but submission failed,
+check the store dashboard before retrying.
+
+### One-time setup for maintainers
+
+1. Enable the [Chrome Web Store API](https://console.cloud.google.com/apis/library/chromewebstore.googleapis.com)
+   in a Google Cloud project. Create a dedicated [service account](https://console.cloud.google.com/iam-admin/serviceaccounts)
+   without project roles. Grant its email access in the
+   [Chrome Web Store dashboard](https://chrome.google.com/webstore/devconsole)
+   under Account. See [Google's service account instructions](https://developer.chrome.com/docs/webstore/service-accounts).
+2. Copy the publisher ID from Publisher → Settings to the repository Actions
+   variable `CWS_PUBLISHER_ID`. The extension ID is fixed in `.github/publish.sh`.
+3. Create a JSON key for that service account and store its complete contents in
+   the repository Actions secret `CWS_SERVICE_ACCOUNT_JSON`. Keep it outside
+   the checkout and never commit it. Treat it as publisher access. Restrict
+   write access to trusted maintainers and rotate the key regularly.
