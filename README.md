@@ -15,6 +15,10 @@ To save copies, select a main folder, then click **+ Also save to** once. Search
 
 Use the sliders button to choose System, Light, or Dark and show 0 to 20 recent folders. The default is eight alternatives, excluding the selected folder. Chrome folder modification times and local saves determine the order. Settings and recent folder usage stay in this browser profile.
 
+## Permissions
+
+Bookmark Pro uses `bookmarks` to manage your saved links and `activeTab` to read the current tab when you open the popup. For new bookmarks, `scripting` reads selected text once in the main frame. Selection inside embedded frames is excluded. When the page restricts access or responds too late, the usual page title remains available.
+
 ## Development
 
 Load this directory unpacked from chrome://extensions in Developer mode. Check chrome://extensions/shortcuts if the opening shortcut is unassigned. Use a test profile for edits because the popup writes to Chrome bookmarks.

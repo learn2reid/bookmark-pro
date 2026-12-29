@@ -482,12 +482,17 @@ async function init() {
 async function suggestSelection(tab) {
 	const title = $('#title');
 	const initial = title.value;
-	const selection = await Promise.race([
-		chrome.tabs.sendMessage(tab.id, { method: 'getSelection' }).catch(() => null),
+	if (!/^https?:|^file:/i.test(tab.url)) return;
+	const results = await Promise.race([
+		chrome.scripting.executeScript({
+			target: { tabId: tab.id },
+			func: () => window.getSelection()?.toString()
+		}).catch(() => null),
 		new Promise(resolve => setTimeout(resolve, 500))
 	]);
-	if (!selection?.data || title.value !== initial || fields.disabled) return;
-	title.value = '"' + selection.data + '" - ' + tab.title;
+	const text = results?.[0]?.result;
+	if (!text || title.value !== initial || fields.disabled) return;
+	title.value = '"' + text + '" - ' + tab.title;
 	if (document.activeElement === title) title.select();
 }
 

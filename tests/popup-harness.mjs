@@ -44,6 +44,7 @@ function fakeChrome({ tree, tab, selection, storage }) {
 		siblings.splice(siblings.indexOf(node), 1);
 	};
 	for (const [key, value] of Object.entries(storage)) localStorage.setItem(key, value);
+	window.selectionRequests = [];
 	window.closed_ = 0;
 	window.close = () => { window.closed_++; };
 	window.failNext = {};
@@ -88,10 +89,21 @@ function fakeChrome({ tree, tab, selection, storage }) {
 			}
 			return run(...args);
 		}])),
-		tabs: {
-			query: async () => [tab],
-			sendMessage: () => new Promise(resolve => {
-				if (selection.delay !== null) setTimeout(resolve, selection.delay, { data: selection.text });
+		tabs: { query: async () => [tab] },
+		scripting: {
+			executeScript: ({ target, func }) => new Promise((resolve, reject) => {
+				window.selectionRequests.push(target);
+				if (selection.blocked) return reject(new Error('Cannot access this page'));
+				if (selection.delay === null) return;
+				setTimeout(() => {
+					const getSelection = window.getSelection;
+					try {
+						window.getSelection = () => selection.text;
+						resolve([{ frameId: 0, result: func() }]);
+					} finally {
+						window.getSelection = getSelection;
+					}
+				}, selection.delay);
 			})
 		}
 	};

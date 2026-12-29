@@ -55,6 +55,19 @@ describe('popup', { skip }, () => {
 		assert.equal(await popup.text('#save span'), 'Update');
 		assert.equal(await popup.value('#title'), 'Mine');
 		assert.equal(await popup.value('#folder'), 'Beta');
+		assert.deepEqual(await popup.evaluate(() => window.selectionRequests), []);
+	});
+
+	popupTest('a restricted URL skips page access', { address: 'chrome://settings/' }, async popup => {
+		assert.deepEqual(await popup.evaluate(() => window.selectionRequests), []);
+		assert.equal(await popup.value('#title'), 'Example');
+	});
+
+	popupTest('denied access to page text still permits saving', { selection: { blocked: true } }, async popup => {
+		assert.deepEqual(await popup.evaluate(() => window.selectionRequests), [{ tabId: 1 }]);
+		await popup.press('Enter', { ctrl: true });
+		await popup.closed();
+		assert.deepEqual(await popup.bookmarks(), [`Alpha | Example | ${url}`]);
 	});
 
 	popupTest('a page that never answers does not block saving', { selection: { delay: null } }, async popup => {
