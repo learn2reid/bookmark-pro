@@ -1,46 +1,75 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-
 <head>
-	<!-- Roboto Webfont -->
-	<!-- <link href='https://fonts.googleapis.com/css?family=Roboto' rel='stylesheet' type='text/css'> -->
-	<!-- <link rel="preconnect" href="https://fonts.googleapis.com"> -->
-	<!-- <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin> -->
-	<!-- <link href="https://fonts.googleapis.com/css2?family=Roboto&display=swap" rel="stylesheet"> -->
-	<!-- CSS -->
-	<link href="/css/select2-4.1.0.min.css" rel="stylesheet" /> <!--4.0.0-rc.1-->
-	<link href="style.css" rel="stylesheet" />
-	<!--Javascript-->
-	<script src="js/jquery-3.7.1.min.js"></script> <!--3.7.1-->
-	<script src="js/select2-4.1.0.min.js"></script> <!--4.1.0 -->
-	<script src="js/popup.js"></script>
+	<meta charset="utf-8">
+	<title>Bookmark Pro</title>
+	<link rel="stylesheet" href="style.css">
+	<script src="js/popup.js" type="module"></script>
 </head>
-
-<body class="popup-body">
-	<div class="input-group is-focused">
-		<div class="input-icon icon-title">Aa</div>
-		<input id="input-title" class="js-input-title input-title" placeholder="Enter a title..." type="text" value />
-	</div>
-	<div class="input-group">
-		<div class="input-icon icon-link"></div>
-		<input id="input-url" class="js-input-url input-url" placeholder="Enter a URL..." type="text" value />
-	</div>
-	<div class="input-group select2-group">
-		<div class="input-icon icon-folder"></div>
-		<select id="input-select-folder" class="js-select-folder"></select>
-	</div>
-	<div class="recent-folders js-recent-folders">
-		<!--Recently-modified folders appended here-->
-		<button class="new-folder-btn js-new-folder-btn">New Folder</button>
-	</div>
-	<div class="input-group input-group-new-folder">
-		<div class="input-icon icon-folder"></div>
-		<input id="input-new-folder" class="js-input-new-folder input-new-folder"
-			placeholder="Enter a new folder name..." type="text" value />
-	</div>
-	<!--Leave no whitespace between inline-block elements below-->
-	<input id="save-btn" class="save-btn js-save-btn" type="submit" value="Save" /><button
-		class="delete-btn js-delete-btn" title="Remove Bookmark"><span>+</span></button>
+<body>
+	<form>
+		<fieldset disabled>
+			<label>Title
+				<span class="icon-field">
+					<span class="field-icon title-icon" aria-hidden="true">Aa</span>
+					<img id="favicon" width="17" height="17" alt="" referrerpolicy="no-referrer" hidden>
+					<input id="title" placeholder="Bookmark title">
+				</span>
+			</label>
+			<label>URL
+				<span class="icon-field">
+					<span class="field-icon link-icon" aria-hidden="true"></span>
+					<input id="url" type="url" required spellcheck="false">
+				</span>
+			</label>
+			<details id="locations" hidden>
+				<summary id="saved-count"></summary>
+				<div id="saved-list" role="group" aria-labelledby="saved-count"></div>
+			</details>
+			<div class="folder-row">
+				<label for="folder">Folder</label>
+				<button type="button" id="also" aria-pressed="false">+ Also save to</button>
+				<button type="button" id="new" aria-expanded="false">+ New folder</button>
+			</div>
+			<div class="icon-field">
+				<span class="field-icon folder-icon" aria-hidden="true"></span>
+				<input id="folder" role="combobox" aria-expanded="false" aria-controls="results"
+					aria-autocomplete="list" placeholder="Search folders" autocomplete="off" spellcheck="false">
+				<button type="button" id="browse" aria-label="Browse folders" tabindex="-1">
+					<svg viewBox="0 0 16 16"><path d="m3 6 5 5 5-5"/></svg>
+				</button>
+			</div>
+			<div id="results" role="listbox" aria-label="Folders" hidden></div>
+			<div class="icon-field">
+				<span class="field-icon folder-icon" aria-hidden="true"></span>
+				<input id="name" aria-label="New folder name" placeholder="New folder name" required disabled hidden>
+			</div>
+			<details id="pending" hidden>
+				<summary id="copy-count" aria-live="polite"></summary>
+				<div id="copies" role="group" aria-labelledby="copy-count"></div>
+			</details>
+			<div id="recent" role="group" aria-label="Recent folders"></div>
+			<footer>
+				<button type="button" id="settings" aria-label="Settings" title="Settings" aria-expanded="false">
+					<svg viewBox="0 0 20 20"><path d="M2 6h4m4 0h8M2 14h8m4 0h4"/><circle cx="8" cy="6" r="2"/><circle cx="12" cy="14" r="2"/></svg>
+				</button>
+				<button type="button" id="remove" hidden>Remove</button>
+				<button id="save"><span>Add</span> <kbd>⌘ ↵</kbd></button>
+			</footer>
+		</fieldset>
+	</form>
+	<section hidden>
+		<label>Theme<select id="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+		<label>Recent folders<select id="count"></select></label>
+	</section>
+	<dialog aria-labelledby="question" aria-describedby="target-path">
+		<strong id="question">Remove bookmark from this folder?</strong>
+		<p id="target-path"></p>
+		<div class="actions">
+			<button id="cancel-remove" type="button" autofocus>Cancel</button>
+			<button id="confirm-remove" type="button">Remove</button>
+		</div>
+	</dialog>
+	<div id="error" role="alert"></div>
 </body>
-
 </html>

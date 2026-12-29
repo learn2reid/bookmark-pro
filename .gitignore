@@ -1,2 +1,26 @@
 *.psd
 *.sketch
+
+/bookmark-pro.zip
+
+# Local environment and publisher credentials
+.env
+.env.*
+!.env.example
+!.env.sample
+.secrets/
+secrets/
+credentials/
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Google Cloud project downloads and renamed service account keys
+*-????????????.json
+*service*account*.json
+*credentials*.json
+*secret*.json
+*key.json
+CWS_SERVICE_ACCOUNT_JSON*
+cws*.json

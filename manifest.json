@@ -1,16 +1,13 @@
 {
 	"manifest_version": 3,
 	"name": "Bookmark Pro",
-	"version": "2.1.0",
+	"version": "2.3.0",
 	"author": "Jeff Vlahos + LR",
 	"description": "Save native bookmarks in Chrome faster.",
 	"permissions": [
 		"bookmarks",
-		"activeTab"
-	],
-	"host_permissions": [
-		"<all_urls>",
-		"*://*/*"
+		"activeTab",
+		"scripting"
 	],
 	"icons": {
 		"16": "icon-16.png",
@@ -27,19 +24,6 @@
 			}
 		}
 	},
-	"content_scripts": [
-		{
-			"matches": [
-				"<all_urls>",
-				"*://*/*"
-			],
-			"js": [
-				"js/selection.js"
-			],
-			"run_at": "document_end",
-			"all_frames": true
-		}
-	],
 	"short_name": "Bookmark Pro",
 	"action": {
 		"default_title": "Bookmark Pro for Chrome",

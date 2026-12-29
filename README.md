@@ -1,21 +1,60 @@
+[![Chrome Web Store workflow](https://github.com/learn2reid/bookmark-pro/actions/workflows/chrome-store.yml/badge.svg)](https://github.com/learn2reid/bookmark-pro/actions/workflows/chrome-store.yml)
+[![View Bookmark Pro in the Chrome Web Store](https://img.shields.io/badge/Chrome_Web_Store-View_extension-1967D2?logo=chromewebstore&logoColor=white)](https://chromewebstore.google.com/detail/bookmark-pro/mnflenlaoedijiilhimgcgndofcaofkh)
+
 # Bookmark Pro
 
-Save native Chrome bookmarks faster.
+Open the extension to add or edit a native Chrome bookmark. Type immediately to search folder names and paths. Use the arrow keys to highlight a result and Enter to select it. Tab selects it too and moves on. Highlighted page text is included in the suggested title for new bookmarks when available.
 
-If you're a power user of Chrome's basic bookmarks, then you're probably not very satisfied with the experience of saving bookmarks in Chrome.
+Editing the title or URL updates every bookmark saved with that exact URL, and the button changes to **Update all (N)**. A URL edit keeps each copy's own title unless you also edit the title. Changing the folder moves only the copy shown. Nothing changes if the new URL is already in one of the folders. If some copies fail to update, save again to finish them. A copy that changed elsewhere in the meantime is not overwritten. The popup names it so you can check before saving again.
 
-This extension replaces Chrome's default Save Bookmark popup with a new popup experience that has modern, search-empowered features and a clean design. (Note: This extension does not work when using Google's newer Bookmark Manager extension.)
+To save copies, select a main folder, then click **+ Also save to** once. Search and press Enter or pick recent folders repeatedly. Choose **Done** to return to the main folder or save directly with ⌘ Return or Ctrl Enter. Expand the additional folder count to review selections and click × to cancel a pending copy. The recent folder preference only limits shortcuts. Add or Update saves all destinations. Existing copies in additional folders are skipped and keep their titles. When the same URL is saved more than once, expand **Saved in N folders** to see all saved paths. Choose **Remove** beside a path and confirm to delete just that copy immediately. Cancel leaves all copies intact. URLs with different fragments are treated as different bookmarks.
 
-- Start typing to smart-search for a folder instead of digging through a menu for it.
-- Choose from 3 recently-saved-to folders without searching for a folder at all.
-- Create and save to a new folder without needing to open a new popup.
-- Update the location or delete the bookmark if you've already saved the page.
-- Elegantly designed using Google's new Material Design language.
-- Highlighted a favorite quote? It'll automatically be prepended to the bookmark title.
+| Action | Mac | Other platforms |
+| --- | --- | --- |
+| Open popup, if assigned in Chrome | ⌘ D | Ctrl D |
+| Add or update, including a folder you searched for or moved to | ⌘ Return | Ctrl Enter |
+| Focus title, URL, or folder | ⌥ 1, 2, or 3 | Alt 1, 2, or 3 |
+| Dismiss search, cancel new folder, or close | Esc | Esc |
 
-## How Does It Work? Keyboard Shortcuts?
+Use the sliders button to choose System, Light, or Dark and show 0 to 20 recent folders. The default is eight alternatives, excluding the selected folder. Chrome folder modification times and local saves determine the order. Settings and recent folder usage stay in this browser profile.
 
-- Bookmark the same way you always have, whether through the Bookmarks menu, star icon, or keyboard shortcut (Mac: Cmd + D, Others: Ctrl+D)
-- Tab to jump between inputs, ESC to escape, and Enter to Save, just as you'd expect.
+## Permissions
+
+Bookmark Pro uses `bookmarks` to manage your saved links and `activeTab` to read the current tab when you open the popup. For new bookmarks, `scripting` reads selected text once in the main frame. Selection inside embedded frames is excluded. When the page restricts access or responds too late, the usual page title remains available.
+
+## Development
+
+Load this directory unpacked from chrome://extensions in Developer mode. Check chrome://extensions/shortcuts if the opening shortcut is unassigned. Use a test profile for edits because the popup writes to Chrome bookmarks.
+
+Run `node --test` and `bash package.sh` with Node 22 or newer and zip/unzip available. The popup tests drive an installed Chrome or Chromium headlessly with a stand-in for the Chrome APIs. They are skipped when no browser is found, except in CI, where they fail. Set `CHROME_PATH` to choose a browser. The GitHub workflow runs those checks on pull requests, pushes to main and dev, and manual runs. Extract bookmark-pro.zip from the workflow artifact for manual upload. No publishing credentials are needed.
 
 Original extension design & development by Jeff Vlahos [jeffvlahos.com](mailto:jeffvlahos.com)
+
+## Chrome Web Store releases
+
+Publish a stable GitHub release with a tag matching the manifest version, such as
+`v2.2.1` for `2.2.1`. Increase the version for each update. The workflow builds
+the tagged commit, saves a downloadable ZIP in Actions, and submits it for
+automatic publication after Google review. Drafts, prereleases and tag pushes
+alone do not submit. Space releases out so the previous review finishes first.
+
+Use **Actions → Chrome Web Store → Run workflow** for a package-only test.
+On `main`, select **Verify Chrome Web Store access** to also check the listing
+with a read-only token. Manual runs never submit an update.
+Existing releases are unaffected. If configuration was missing, configure it
+and rerun the failed release job. If an upload succeeded but submission failed,
+check the store dashboard before retrying.
+
+### One-time setup for maintainers
+
+1. Enable the [Chrome Web Store API](https://console.cloud.google.com/apis/library/chromewebstore.googleapis.com)
+   in a Google Cloud project. Create a dedicated [service account](https://console.cloud.google.com/iam-admin/serviceaccounts)
+   without project roles. Grant its email access in the
+   [Chrome Web Store dashboard](https://chrome.google.com/webstore/devconsole)
+   under Account. See [Google's service account instructions](https://developer.chrome.com/docs/webstore/service-accounts).
+2. Copy the publisher ID from Publisher → Settings to the repository Actions
+   variable `CWS_PUBLISHER_ID`. The extension ID is fixed in `.github/publish.sh`.
+3. Create a JSON key for that service account and store its complete contents in
+   the repository Actions secret `CWS_SERVICE_ACCOUNT_JSON`. Keep it outside
+   the checkout and never commit it. Treat it as publisher access. Restrict
+   write access to trusted maintainers and rotate the key regularly.
