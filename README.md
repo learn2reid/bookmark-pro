@@ -2,6 +2,8 @@
 
 Open the extension to add or edit a native Chrome bookmark. Type immediately to search folder names and paths. Use the arrow keys to highlight a result and Enter to select it. Highlighted page text is included in the suggested title for new bookmarks when available.
 
+To save copies, select a main folder, then click **+ Also save to** once. Search and press Enter or pick recent folders repeatedly. Choose **Done** to return to the main folder or save directly with ⌘ Return or Ctrl Enter. Expand the additional folder count to review selections and click × to cancel a pending copy. The recent folder preference only limits shortcuts. Add or Update saves all destinations. Existing copies in additional folders are skipped and keep their titles. When the same URL is saved more than once, expand **Saved in N folders** to see all saved paths. Choose **Remove** beside a path and confirm to delete just that copy immediately. Cancel leaves all copies intact. Different URL fragments are listed separately.
+
 | Action | Mac | Other platforms |
 | --- | --- | --- |
 | Open popup, if assigned in Chrome | ⌘ D | Ctrl D |

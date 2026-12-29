@@ -22,8 +22,13 @@
 					<input id="url" type="url" required spellcheck="false">
 				</span>
 			</label>
+			<details id="locations" hidden>
+				<summary id="saved-count"></summary>
+				<div id="saved-list" role="group" aria-labelledby="saved-count"></div>
+			</details>
 			<div class="folder-row">
 				<label for="folder">Folder</label>
+				<button type="button" id="also" aria-pressed="false">+ Also save to</button>
 				<button type="button" id="new" aria-expanded="false">+ New folder</button>
 			</div>
 			<div class="icon-field">
@@ -39,6 +44,10 @@
 				<span class="field-icon folder-icon" aria-hidden="true"></span>
 				<input id="name" aria-label="New folder name" placeholder="New folder name" required disabled hidden>
 			</div>
+			<details id="pending" hidden>
+				<summary id="copy-count" aria-live="polite"></summary>
+				<div id="copies" role="group" aria-labelledby="copy-count"></div>
+			</details>
 			<div id="recent" role="group" aria-label="Recent folders"></div>
 			<footer>
 				<button type="button" id="settings" aria-label="Settings" title="Settings" aria-expanded="false">
@@ -53,6 +62,14 @@
 		<label>Theme<select id="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
 		<label>Recent folders<select id="count"></select></label>
 	</section>
+	<dialog aria-labelledby="question" aria-describedby="target-path">
+		<strong id="question">Remove bookmark from this folder?</strong>
+		<p id="target-path"></p>
+		<div class="actions">
+			<button id="cancel-remove" type="button" autofocus>Cancel</button>
+			<button id="confirm-remove" type="button">Remove</button>
+		</div>
+	</dialog>
 	<div id="error" role="alert"></div>
 </body>
 </html>

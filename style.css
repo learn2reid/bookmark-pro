@@ -40,7 +40,18 @@ input {
 #title { font-weight: 550; font-size: 15px }
 #url { font-size: 13px }
 .folder-row, footer, section, section label { display: flex; align-items: center; justify-content: space-between }
-#new { color: var(--accent); padding: 3px 5px; font-size: 13px }
+#also { margin-left: auto; margin-right: 8px }
+#copies { display: flex; gap: 6px; flex-wrap: wrap; max-height: 74px; overflow-y: auto }
+#copies:not(:empty) { margin-top: 10px }
+#copies button {
+	max-width: 100%;
+	text-align: left;
+	overflow-wrap: anywhere;
+	font-size: 13px;
+	color: var(--accent);
+	border: 1px solid currentColor;
+}
+#also, #new { color: var(--accent); padding: 3px 5px; font-size: 13px }
 .icon-field { display: block; position: relative; margin-top: 4px }
 .icon-field:has(input[hidden]) { display: none }
 .icon-field input { padding-left: 36px; margin: 0 }
@@ -63,6 +74,7 @@ input {
 #browse { position: absolute; right: 1px; inset-block: 1px }
 svg { width: 17px; display: block; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round }
 #results, #recent { overflow-y: auto; overscroll-behavior: contain; font-size: 13px }
+body:has(#copies:not(:empty)) #results { max-height: 110px }
 #results { max-height: 150px; border: 1px solid var(--line); border-radius: 7px; margin-top: 5px }
 #results div { padding: 7px 10px; overflow-wrap: anywhere; cursor: pointer }
 #results div:hover, #recent button:hover { color: var(--accent) }
@@ -79,4 +91,31 @@ footer { margin-top: 18px; gap: 10px }
 kbd { margin-left: 12px; font: 500 13px system-ui }
 section { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 14px }
 select { padding: 6px; margin-left: 8px }
-#error:not(:empty) { margin-top: 10px; overflow-wrap: anywhere }
+#error:not(:empty) { max-height: 70px; overflow-y: auto; margin-top: 10px; overflow-wrap: anywhere }
+#locations { margin: 12px 0 }
+summary { color: var(--accent); font-size: 13px; font-weight: 550; cursor: pointer; padding: 3px 0 }
+#pending { margin-top: 8px }
+#saved-list, #copies { scrollbar-gutter: stable }
+body:has(details[open]) #recent { max-height: 66px }
+body:has(#locations[open]):has(#pending[open]) #recent { max-height: 36px }
+body:has(#locations[open]):has(#pending[open]) #results { max-height: 66px }
+body:has(details[open]) #saved-list { max-height: 78px }
+body:has(#locations[open]):has(#pending[open]) #copies { max-height: 68px }
+#saved-list { max-height: 86px; overflow-y: auto; overscroll-behavior: contain }
+#saved-list > div { display: flex; align-items: center; gap: 10px; font-size: 13px }
+#saved-list span { flex: 1; overflow-wrap: anywhere }
+#saved-list button, #confirm-remove { color: var(--danger) }
+#saved-list button { font-size: 12px; padding: 5px }
+
+body:has(#locations:not([hidden])) #results { max-height: 96px }
+dialog {
+	width: 356px;
+	color: inherit;
+	background: inherit;
+	border: 1px solid var(--line);
+	border-radius: 10px;
+	padding: 18px;
+}
+dialog::backdrop { background: rgb(0 0 0 / 38%) }
+#target-path { white-space: pre-line; overflow-wrap: anywhere; color: var(--muted); max-height: 125px; overflow: auto }
+.actions { display: flex; justify-content: flex-end; gap: 8px }
