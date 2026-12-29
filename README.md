@@ -1,13 +1,15 @@
 # Bookmark Pro
 
-Open the extension to add or edit a native Chrome bookmark. Type immediately to search folder names and paths. Use the arrow keys to highlight a result and Enter to select it. Highlighted page text is included in the suggested title for new bookmarks when available.
+Open the extension to add or edit a native Chrome bookmark. Type immediately to search folder names and paths. Use the arrow keys to highlight a result and Enter to select it. Tab selects it too and moves on. Highlighted page text is included in the suggested title for new bookmarks when available.
 
-To save copies, select a main folder, then click **+ Also save to** once. Search and press Enter or pick recent folders repeatedly. Choose **Done** to return to the main folder or save directly with ⌘ Return or Ctrl Enter. Expand the additional folder count to review selections and click × to cancel a pending copy. The recent folder preference only limits shortcuts. Add or Update saves all destinations. Existing copies in additional folders are skipped and keep their titles. When the same URL is saved more than once, expand **Saved in N folders** to see all saved paths. Choose **Remove** beside a path and confirm to delete just that copy immediately. Cancel leaves all copies intact. Different URL fragments are listed separately.
+Editing the title or URL updates every bookmark saved with that exact URL, and the button changes to **Update all (N)**. A URL edit keeps each copy's own title unless you also edit the title. Changing the folder moves only the copy shown. Nothing changes if the new URL is already in one of the folders. If some copies fail to update, save again to finish them. A copy that changed elsewhere in the meantime is not overwritten. The popup names it so you can check before saving again.
+
+To save copies, select a main folder, then click **+ Also save to** once. Search and press Enter or pick recent folders repeatedly. Choose **Done** to return to the main folder or save directly with ⌘ Return or Ctrl Enter. Expand the additional folder count to review selections and click × to cancel a pending copy. The recent folder preference only limits shortcuts. Add or Update saves all destinations. Existing copies in additional folders are skipped and keep their titles. When the same URL is saved more than once, expand **Saved in N folders** to see all saved paths. Choose **Remove** beside a path and confirm to delete just that copy immediately. Cancel leaves all copies intact. URLs with different fragments are treated as different bookmarks.
 
 | Action | Mac | Other platforms |
 | --- | --- | --- |
 | Open popup, if assigned in Chrome | ⌘ D | Ctrl D |
-| Add or update, including the highlighted folder | ⌘ Return | Ctrl Enter |
+| Add or update, including a folder you searched for or moved to | ⌘ Return | Ctrl Enter |
 | Focus title, URL, or folder | ⌥ 1, 2, or 3 | Alt 1, 2, or 3 |
 | Dismiss search, cancel new folder, or close | Esc | Esc |
 
@@ -17,7 +19,7 @@ Use the sliders button to choose System, Light, or Dark and show 0 to 20 recent 
 
 Load this directory unpacked from chrome://extensions in Developer mode. Check chrome://extensions/shortcuts if the opening shortcut is unassigned. Use a test profile for edits because the popup writes to Chrome bookmarks.
 
-Run `node --test` and `bash package.sh` with Node 22 or newer and zip/unzip available. The GitHub workflow runs those checks on pull requests, pushes to main and dev, and manual runs. Extract bookmark-pro.zip from the workflow artifact for manual upload. No publishing credentials are needed.
+Run `node --test` and `bash package.sh` with Node 22 or newer and zip/unzip available. The popup tests drive an installed Chrome or Chromium headlessly with a stand-in for the Chrome APIs. They are skipped when no browser is found, except in CI, where they fail. Set `CHROME_PATH` to choose a browser. The GitHub workflow runs those checks on pull requests, pushes to main and dev, and manual runs. Extract bookmark-pro.zip from the workflow artifact for manual upload. No publishing credentials are needed.
 
 Original extension design & development by Jeff Vlahos [jeffvlahos.com](mailto:jeffvlahos.com)
 

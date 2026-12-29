@@ -1,4 +1,4 @@
-import { indexTree, alternatives, saveDestinations, removeSavedCopy } from './bookmarks.mjs';
+import { indexTree, alternatives, sameCopies, checkConflicts, saveDestinations, removeSavedCopy } from './bookmarks.mjs';
 
 const $ = selector => document.querySelector(selector);
 const folder = $('#folder');
@@ -10,10 +10,13 @@ const theme = $('#theme');
 const count = $('#count');
 const mac = navigator.platform.startsWith('Mac');
 let folders, recent, selected, bookmark, saved;
+// The URL of the saved copies, and the field values that count as unedited.
+let original, baseline;
 let addingCopy = false;
 let copies = new Map();
 let matches = [];
 let cursor = 0;
+let navigated = false;
 
 function preferences() {
 	for (let i = 0; i <= 20; i++) count.add(new Option(i, i));
@@ -46,9 +49,12 @@ function renderCopies() {
 		button.title = item.path;
 		button.setAttribute('aria-label', 'Cancel copy to ' + item.path);
 		button.onclick = () => {
+			const index = Array.from(copies.keys()).indexOf(item.id);
 			copies.delete(item.id);
 			renderCopies();
 			renderRecent();
+			const buttons = $('#copies').children;
+			(buttons[index] || buttons[index - 1] || folder).focus();
 		};
 		return button;
 	}));
@@ -67,12 +73,33 @@ function setCopyMode(active) {
 }
 
 $('#also').onclick = () => setCopyMode(!addingCopy);
-$('#url').oninput = () => { if (addingCopy) renderRecent(); };
+$('#title').oninput = $('#url').oninput = renderSave;
+
+function values() {
+	return { title: $('#title').value, url: $('#url').value.trim() };
+}
+
+function normalize(url) {
+	return URL.canParse(url) ? new URL(url).href : url;
+}
+
+// Title and URL are shared by every copy. A missing baseline means an earlier save reached only some copies.
+function changedFields() {
+	if (!bookmark) return [];
+	const { title, url } = values();
+	const fields = [];
+	if (title !== baseline.title) fields.push('title');
+	if (baseline.url === undefined || (url !== baseline.url && normalize(url) !== original)) fields.push('url');
+	return fields;
+}
+
+function renderSave() {
+	const all = saved.length > 1 && changedFields().length;
+	$('#save span').textContent = !bookmark ? 'Add' : all ? 'Update all (' + saved.length + ')' : 'Update';
+}
 
 function copyFilter() {
-	const url = $('#url').value.trim();
-	const occupied = new Set(saved.filter(entry => entry.url === url && entry.id !== bookmark?.id)
-		.map(entry => entry.parentId));
+	const occupied = new Set(saved.filter(entry => entry.id !== bookmark?.id).map(entry => entry.parentId));
 	return item => item.id !== selected.id && !copies.has(item.id) && !occupied.has(item.id);
 }
 
@@ -128,6 +155,7 @@ function highlight(index) {
 
 function search(query = '') {
 	const term = query.trim().toLowerCase();
+	navigated = Boolean(term);
 	const options = addingCopy ? folders.filter(copyFilter()) : folders;
 	matches = options.filter(item => item.path.toLowerCase().includes(term));
 	// Put folder name matches ahead of matches on a parent path.
@@ -147,6 +175,11 @@ function search(query = '') {
 	folder.removeAttribute('aria-activedescendant');
 	if (!matches.length) results.textContent = 'No matching folders';
 	else highlight(term || addingCopy ? 0 : matches.indexOf(selected));
+}
+
+// Leaving by keyboard keeps a folder the user searched for or moved to.
+function acceptHighlighted() {
+	if (!results.hidden && navigated && matches.length) choose(matches[cursor]);
 }
 
 folder.oninput = () => search(folder.value);
@@ -190,6 +223,7 @@ document.addEventListener('keydown', event => {
 		form.requestSubmit();
 	} else if (event.altKey && !command && /^Digit[123]$/.test(event.code)) {
 		event.preventDefault();
+		if (event.target === folder) acceptHighlighted();
 		focusField([$('#title'), $('#url'), folder][Number(event.code.at(-1)) - 1]);
 	} else if (key === 'Escape') {
 		event.preventDefault();
@@ -197,10 +231,15 @@ document.addEventListener('keydown', event => {
 		else if (!results.hidden) choose(selected);
 		else if (!nameField.hidden) $('#new').click();
 		else window.close();
+	} else if (event.target === folder && key === 'Tab' && !command && !event.altKey) {
+		acceptHighlighted();
 	} else if (event.target === folder && ['ArrowUp', 'ArrowDown'].includes(key)) {
 		event.preventDefault();
 		if (results.hidden) search();
-		else if (matches.length) highlight((cursor + (key === 'ArrowUp' ? -1 : 1) + matches.length) % matches.length);
+		else if (matches.length) {
+			navigated = true;
+			highlight((cursor + (key === 'ArrowUp' ? -1 : 1) + matches.length) % matches.length);
+		}
 	} else if (event.target === folder && !results.hidden && key === 'Enter') {
 		event.preventDefault();
 		if (matches.length) choose(matches[cursor]);
@@ -211,15 +250,23 @@ function showError(error) {
 	$('#error').textContent = error.message;
 }
 
+// Disabling the form drops focus, so put it back when the user needs to retry.
+function enableFields(focused) {
+	fields.disabled = false;
+	focused.focus();
+	if (document.activeElement !== focused) folder.focus();
+}
+
 async function perform(action) {
 	if (fields.disabled) return;
+	const focused = document.activeElement;
 	fields.disabled = true;
 	$('#error').textContent = '';
 	try {
 		await action();
 		window.close();
 	} catch (error) {
-		fields.disabled = false;
+		enableFields(focused);
 		showError(error);
 	}
 }
@@ -228,7 +275,7 @@ function renderLocations() {
 	const multiple = saved.length > 1;
 	$('#locations').hidden = !multiple;
 	$('#remove').hidden = !bookmark || multiple;
-	$('#save span').textContent = bookmark ? 'Update' : 'Add';
+	renderSave();
 	if (!multiple) {
 		$('#locations').open = false;
 		$('#saved-list').replaceChildren();
@@ -255,6 +302,52 @@ function renderLocations() {
 	}));
 }
 
+// Point the form at a copy. Untouched fields follow it and typed edits stay.
+function adopt(next) {
+	const typed = values();
+	const follow = next?.id !== bookmark?.id || selected.id === bookmark?.parentId;
+	bookmark = next;
+	if (!next) return;
+	for (const key of ['title', 'url']) {
+		if (baseline[key] === undefined) continue;
+		const edited = typed[key] !== baseline[key];
+		$('#' + key).value = next[key];
+		baseline[key] = values()[key];
+		if (edited) $('#' + key).value = typed[key];
+	}
+	if (follow) selected = folders.find(item => item.id === next.parentId);
+}
+
+// Read the copies again. Returns whether sync or another tab changed them or removed the chosen folder.
+async function refresh() {
+	const [root] = await chrome.bookmarks.getTree();
+	const fresh = indexTree(root, original, {}, saved);
+	const target = selected.id;
+	const changed = !sameCopies(saved, fresh.saved) || !fresh.folders.some(item => item.id === target);
+	folders = fresh.folders;
+	saved = fresh.saved;
+	adopt(saved.find(item => item.id === bookmark.id) || saved[0]);
+	selected = folders.find(item => item.id === selected.id) || fresh.selected;
+	for (const item of saved) if (item.id !== bookmark.id) copies.delete(item.parentId);
+	renderLocations();
+	renderCopies();
+	renderRecent();
+	dismiss();
+	return changed;
+}
+
+// After an incomplete save, keep what is left to do so that saving again finishes it.
+async function settle(data, fields, updated) {
+	if (!bookmark) return;
+	if (!saved.some(item => fields.some(key => item[key] !== data[key]))) {
+		original = bookmark.url;
+		baseline = values();
+	} else if (updated) {
+		for (const key of fields) baseline[key] = undefined;
+	}
+	await refresh().catch(console.warn);
+}
+
 const dialog = $('dialog');
 $('#cancel-remove').onclick = () => dialog.close();
 $('#remove').onclick = () => confirmRemoval(bookmark);
@@ -264,6 +357,7 @@ function confirmRemoval(target) {
 	$('#target-path').textContent = target.title + '\n' + path;
 	$('#confirm-remove').onclick = async () => {
 		dialog.close();
+		const focused = document.activeElement;
 		fields.disabled = true;
 		$('#error').textContent = '';
 		try {
@@ -271,16 +365,14 @@ function confirmRemoval(target) {
 			saved = saved.filter(item => item.id !== target.id);
 			if (!saved.length) return window.close();
 			if (target.id === bookmark.id) {
-				bookmark = saved[0];
-				if ($('#title').value === target.title) $('#title').value = bookmark.title;
-				selected = folders.find(item => item.id === bookmark.parentId);
+				adopt(saved[0]);
 			}
 			renderLocations();
 			fields.disabled = false;
 			setCopyMode(false);
 			renderRecent();
 		} catch (error) {
-			fields.disabled = false;
+			enableFields(focused);
 			showError(error);
 		}
 	};
@@ -290,14 +382,24 @@ function confirmRemoval(target) {
 form.onsubmit = event => {
 	event.preventDefault();
 	if (!results.hidden) {
-		if (!matches.length) return;
-		choose(matches[cursor]);
+		// An opened list highlights a row by itself. Only a search or arrow key makes it a choice.
+		if (navigated && !matches.length) return;
+		if (navigated) choose(matches[cursor]);
+		else dismiss();
 	}
 	if (addingCopy) setCopyMode(false);
-	const data = { title: $('#title').value, url: $('#url').value.trim() };
 	perform(async () => {
 		const api = chrome.bookmarks;
+		if (bookmark && await refresh()) {
+			throw new Error('This bookmark changed elsewhere. Check it, then save again.');
+		}
+		const fields = changedFields();
+		const typed = values();
+		const data = { title: typed.title, url: bookmark && !fields.includes('url') ? bookmark.url : normalize(typed.url) };
+		const path = id => folders.find(item => item.id === id).path;
 		if (!nameField.hidden) {
+			// Refuse a conflicting URL before creating the folder.
+			await checkConflicts(api, data, {}, bookmark, saved, path);
 			const created = await api.create({ parentId: selected.id, title: nameField.value.trim() });
 			const item = { id: created.id, title: created.title, path: selected.path + ' › ' + created.title };
 			folders.push(item);
@@ -308,15 +410,27 @@ form.onsubmit = event => {
 			selected = item;
 			dismiss();
 		}
-		const failed = await saveDestinations(api, data, selected, copies.values(), bookmark, item => {
-			bookmark = item;
-		});
+		let failed;
+		let updated = false;
+		const replace = item => { saved = saved.map(copy => copy.id === item.id ? item : copy); };
+		try {
+			failed = await saveDestinations(api, data, selected, copies.values(), bookmark, item => {
+				if (bookmark) replace(item);
+				else saved = [item];
+				bookmark = item;
+			}, { copies: saved, fields, path, onCreate: item => { saved = [...saved, item]; }, onUpdate: item => {
+				updated = true;
+				replace(item);
+				if (item.id === bookmark.id) bookmark = item;
+			} });
+		} catch (error) {
+			await settle(data, fields, updated);
+			throw error;
+		}
 		if (failed.length) {
-			saved = (await api.search({ url: bookmark.url })).filter(item =>
-				item.url === bookmark.url && folders.some(f => f.id === item.parentId));
-			renderLocations();
-			$('#pending').open = true;
+			await settle(data, fields, updated);
 			copies = new Map(failed.map(item => [item.id, item]));
+			$('#pending').open = true;
 			renderCopies();
 			renderRecent();
 			throw new Error('Main bookmark saved. Retry failed copies to ' + failed.map(f => f.path).join(', '));
@@ -348,9 +462,11 @@ async function init() {
 		};
 		favicon.src = tab.favIconUrl;
 	}
-	const selection = bookmark ? null : await chrome.tabs.sendMessage(tab.id, { method: 'getSelection' }).catch(() => null);
-	$('#title').value = bookmark?.title ?? (selection?.data ? '"' + selection.data + '" - ' + tab.title : tab.title);
+	$('#title').value = bookmark?.title ?? tab.title;
 	$('#url').value = bookmark?.url ?? tab.url;
+	original = tab.url;
+	// Read the fields back, because inputs drop line breaks that a saved title can hold.
+	baseline = values();
 	renderLocations();
 	$('kbd').textContent = mac ? '⌘ ↵' : 'Ctrl ↵';
 	[$('#title'), $('#url'), folder].forEach((input, i) => {
@@ -359,6 +475,20 @@ async function init() {
 	});
 	fields.disabled = false;
 	choose(selected);
+	if (!bookmark) suggestSelection(tab);
+}
+
+// A busy page may answer late or never. Suggest its selection only while the title is untouched.
+async function suggestSelection(tab) {
+	const title = $('#title');
+	const initial = title.value;
+	const selection = await Promise.race([
+		chrome.tabs.sendMessage(tab.id, { method: 'getSelection' }).catch(() => null),
+		new Promise(resolve => setTimeout(resolve, 500))
+	]);
+	if (!selection?.data || title.value !== initial || fields.disabled) return;
+	title.value = '"' + selection.data + '" - ' + tab.title;
+	if (document.activeElement === title) title.select();
 }
 
 init().catch(showError);

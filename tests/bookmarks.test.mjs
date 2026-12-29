@@ -33,13 +33,25 @@ test('prefer exact URL, retain the most recent alternative, skip managed folders
 	assert.deepEqual(alternatives(recent, selected, 2).map(f => f.id), ['4', '24']);
 });
 
-test('paths distinguish nested folders and fragment matches retain saved URL', () => {
+test('paths distinguish nested folders', () => {
 	const tree = { children: [{ id: 'a', title: 'Work', children: [
 		{ id: 'b', title: 'Design', children: [{ url, parentId: 'b' }] }
 	] }] };
-	const { selected, bookmark } = indexTree(tree, url + '#other');
+	const { selected, bookmark } = indexTree(tree, url);
 	assert.equal(selected.path, 'Work › Design');
 	assert.equal(bookmark.url, url);
+});
+
+test('a different fragment is not an existing bookmark', () => {
+	const tree = structuredClone(root);
+	tree.children[0].children.push({ id: 'inbox', url: url + '#/inbox', parentId: '1' });
+	for (const address of [url, url + '#/settings']) {
+		const { bookmark, saved, selected } = indexTree(tree, address);
+		assert.equal(bookmark, undefined);
+		assert.deepEqual(saved, []);
+		assert.equal(selected.id, '25');
+	}
+	assert.equal(indexTree(tree, url + '#/inbox').bookmark.id, 'inbox');
 });
 
 const data = { title: 'Example', url };
@@ -63,7 +75,11 @@ test('move the original and add a copy without replacing another bookmark', asyn
 	const original = { id: 'original', parentId: 'd' };
 	const api = {
 		search: async () => [original, { id: 'unrelated', parentId: 'c' }],
-		update: async id => calls.push(['update', id]),
+		get: async () => [original],
+		update: async (id, changes) => {
+			calls.push(['update', id]);
+			Object.assign(original, changes);
+		},
 		move: async (id, dest) => calls.push(['move', id, dest.parentId]),
 		create: async dest => calls.push(['create', dest.parentId])
 	};
@@ -76,12 +92,30 @@ test('an occupied move target is rejected before editing the original', async ()
 	await assert.rejects(saveDestinations(api, data, primary, [], { id: 'old', parentId: 'd' }, () => {}), /already/);
 });
 
+test('changing the URL to one already in the same folder is rejected before editing', async () => {
+	const api = { search: async () => [{ id: 'other', parentId: 'a' }], update: assert.fail };
+	await assert.rejects(saveDestinations(api, data, primary, [], { id: 'old', parentId: 'a' }, () => {}), /already/);
+});
+
+test('an existing duplicate in the same folder can still be edited', async () => {
+	const updated = [];
+	const original = { id: 'old', parentId: 'a' };
+	const api = {
+		search: async () => [original, { id: 'other', parentId: 'a' }],
+		get: async () => [original],
+		update: async id => updated.push(id)
+	};
+	await saveDestinations(api, data, primary, [], original, () => {});
+	assert.deepEqual(updated, ['old']);
+});
+
 test('retry a partial save without duplicating successful bookmarks', async () => {
 	let current;
 	const saved = [];
 	let fail = true;
 	const api = {
 		search: async () => saved,
+		get: async id => saved.filter(item => item.id === id),
 		update: async id => assert.equal(id, 'bookmark-a'),
 		create: async input => {
 			if (fail && input.parentId === 'b') throw new Error('Folder unavailable');
@@ -141,4 +175,56 @@ test('the recent shortcut limit does not cap saving or listing destinations', as
 	const { saved } = indexTree(tree, url);
 	assert.equal(saved.length, 25);
 	assert.equal(new Set(saved.map(item => item.parentId)).size, 25);
+});
+
+test('a shared edit sends each copy only the fields that differ', async () => {
+	const calls = [];
+	const copies = [
+		{ id: 'one', parentId: 'a', title: 'Example', url: url + 'old' },
+		{ id: 'two', parentId: 'b', title: 'Custom', url: url + 'old' },
+		{ id: 'done', parentId: 'c', title: 'Other', url }
+	];
+	const api = { search: async () => [copies[2]], get: async id => copies.filter(item => item.id === id), update: async (...args) => calls.push(args), move: assert.fail, create: assert.fail };
+	await saveDestinations(api, data, primary, [second, third], copies[0], () => {}, { copies, fields: ['url'] });
+	assert.deepEqual(calls, [['one', { url }], ['two', { url }]]);
+});
+
+test('a copy cannot be moved into a folder that holds another copy', async () => {
+	const copies = [{ id: 'one', parentId: 'a', url }, { id: 'two', parentId: 'b', url }];
+	const api = { search: async () => copies, update: assert.fail, move: assert.fail };
+	await assert.rejects(saveDestinations(api, data, second, [], copies[0], () => {}, { copies, fields: [] }), /already in the main folder/);
+});
+
+test('group membership follows IDs, not the URL', () => {
+	const tree = structuredClone(root);
+	const nodes = [
+		{ id: 'done', parentId: '1', url: url + 'new' }, { id: 'left', parentId: '2', url },
+		{ id: 'same-url', parentId: '3', url }, { id: 'same-new-url', parentId: '4', url: url + 'new' },
+		{ id: 'elsewhere', parentId: '5', url: url + 'other' }
+	];
+	nodes.forEach((item, index) => tree.children[index].children.push(item));
+	const known = [nodes[0], nodes[1], { ...nodes[4], url }];
+	assert.deepEqual(indexTree(tree, url, {}, known).saved.map(item => item.id), ['done', 'left']);
+	assert.deepEqual(indexTree(tree, url).saved.map(item => item.id), ['left', 'same-url']);
+});
+
+test('a copy changed right before its write is reported and left alone', async () => {
+	const copies = ['one', 'two', 'three'].map((id, index) => ({ id, parentId: 'abc'[index], title: 'Example', url }));
+	const stored = new Map(copies.map(item => [item.id, item]));
+	stored.set('two', { ...copies[1], url: url + 'elsewhere' });
+	stored.delete('three');
+	const updated = [];
+	const api = {
+		search: async () => copies, move: assert.fail, create: assert.fail,
+		get: async id => {
+			if (!stored.has(id)) throw new Error("Can't find bookmark for id.");
+			return [stored.get(id)];
+		},
+		update: async id => { updated.push(id); }
+	};
+	await assert.rejects(
+		saveDestinations(api, { title: 'New', url }, primary, [second], copies[0], () => {}, { copies, fields: ['title'] }),
+		/Updated 1 of 3\. Changed elsewhere: b, c\./
+	);
+	assert.deepEqual(updated, ['one']);
 });
