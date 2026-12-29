@@ -1,21 +1,20 @@
 # Bookmark Pro
 
-Save native Chrome bookmarks faster.
+Open the extension to add or edit a native Chrome bookmark. Type immediately to search folder names and paths. Use the arrow keys to highlight a result and Enter to select it. Highlighted page text is included in the suggested title for new bookmarks when available.
 
-If you're a power user of Chrome's basic bookmarks, then you're probably not very satisfied with the experience of saving bookmarks in Chrome.
+| Action | Mac | Other platforms |
+| --- | --- | --- |
+| Open popup, if assigned in Chrome | ⌘ D | Ctrl D |
+| Add or update, including the highlighted folder | ⌘ Return | Ctrl Enter |
+| Focus title, URL, or folder | ⌥ 1, 2, or 3 | Alt 1, 2, or 3 |
+| Dismiss search, cancel new folder, or close | Esc | Esc |
 
-This extension replaces Chrome's default Save Bookmark popup with a new popup experience that has modern, search-empowered features and a clean design. (Note: This extension does not work when using Google's newer Bookmark Manager extension.)
+Use the sliders button to choose System, Light, or Dark and show 0 to 20 recent folders. The default is eight alternatives, excluding the selected folder. Chrome folder modification times and local saves determine the order. Settings and recent folder usage stay in this browser profile.
 
-- Start typing to smart-search for a folder instead of digging through a menu for it.
-- Choose from 3 recently-saved-to folders without searching for a folder at all.
-- Create and save to a new folder without needing to open a new popup.
-- Update the location or delete the bookmark if you've already saved the page.
-- Elegantly designed using Google's new Material Design language.
-- Highlighted a favorite quote? It'll automatically be prepended to the bookmark title.
+## Development
 
-## How Does It Work? Keyboard Shortcuts?
+Load this directory unpacked from chrome://extensions in Developer mode. Check chrome://extensions/shortcuts if the opening shortcut is unassigned. Use a test profile for edits because the popup writes to Chrome bookmarks.
 
-- Bookmark the same way you always have, whether through the Bookmarks menu, star icon, or keyboard shortcut (Mac: Cmd + D, Others: Ctrl+D)
-- Tab to jump between inputs, ESC to escape, and Enter to Save, just as you'd expect.
+Run `node --test` and `bash package.sh` with Node 22 or newer and zip/unzip available. The GitHub workflow runs those checks on pull requests, pushes to main and dev, and manual runs. Extract bookmark-pro.zip from the workflow artifact for manual upload. No publishing credentials are needed.
 
 Original extension design & development by Jeff Vlahos [jeffvlahos.com](mailto:jeffvlahos.com)

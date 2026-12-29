@@ -1,314 +1,239 @@
-document.addEventListener('DOMContentLoaded', function () {
-	init();
+import { indexTree, alternatives } from './bookmarks.mjs';
+
+const $ = selector => document.querySelector(selector);
+const folder = $('#folder');
+const results = $('#results');
+const nameField = $('#name');
+const form = $('form');
+const fields = $('fieldset');
+const theme = $('#theme');
+const count = $('#count');
+const mac = navigator.platform.startsWith('Mac');
+let folders, recent, selected, bookmark;
+let matches = [];
+let cursor = 0;
+
+function preferences() {
+	for (let i = 0; i <= 20; i++) count.add(new Option(i, i));
+	count.value = localStorage.getItem('count') ?? '8';
+	theme.value = localStorage.getItem('theme') || 'system';
+	document.documentElement.dataset.theme = theme.value;
+	theme.onchange = () => {
+		document.documentElement.dataset.theme = theme.value;
+		localStorage.setItem('theme', theme.value);
+	};
+	count.onchange = () => {
+		localStorage.setItem('count', count.value);
+		renderRecent();
+	};
+	$('#settings').onclick = () => {
+		if (!results.hidden) dismiss();
+		$('section').hidden = !$('section').hidden;
+		$('#settings').setAttribute('aria-expanded', !$('section').hidden);
+	};
+}
+
+function renderRecent() {
+	const buttons = alternatives(recent, selected, Number(count.value)).map(item => {
+		const button = document.createElement('button');
+		button.type = 'button';
+		button.title = item.path;
+		button.textContent = item.title;
+		button.onclick = () => choose(item);
+		return button;
+	});
+	$('#recent').replaceChildren(...buttons);
+}
+
+function dismiss() {
+	results.hidden = true;
+	folder.setAttribute('aria-expanded', false);
+	folder.removeAttribute('aria-activedescendant');
+	folder.value = selected.title;
+	folder.title = selected.path + (mac ? '  ⌥ 3' : '  Alt 3');
+}
+
+function focusField(input) {
+	input.focus();
+	input.select();
+}
+
+function choose(item) {
+	selected = item;
+	dismiss();
+	renderRecent();
+	focusField(folder);
+}
+
+function highlight(index) {
+	results.children[cursor]?.setAttribute('aria-selected', false);
+	cursor = index;
+	const row = results.children[cursor];
+	if (!row) return;
+	row.setAttribute('aria-selected', true);
+	folder.setAttribute('aria-activedescendant', row.id);
+	row.scrollIntoView({ block: 'nearest' });
+}
+
+function search(query = '') {
+	const term = query.trim().toLowerCase();
+	matches = folders.filter(item => item.path.toLowerCase().includes(term));
+	// Put folder name matches ahead of matches on a parent path.
+	if (term) matches.sort((a, b) => Number(b.title.toLowerCase().includes(term)) -
+		Number(a.title.toLowerCase().includes(term)));
+	results.replaceChildren(...matches.map((item, index) => {
+		const row = document.createElement('div');
+		row.id = 'result-' + index;
+		row.setAttribute('role', 'option');
+		row.textContent = item.path;
+		row.onmousedown = event => event.preventDefault();
+		row.onclick = () => choose(item);
+		return row;
+	}));
+	results.hidden = false;
+	folder.setAttribute('aria-expanded', true);
+	folder.removeAttribute('aria-activedescendant');
+	if (!matches.length) results.textContent = 'No matching folders';
+	else highlight(term ? 0 : matches.indexOf(selected));
+}
+
+folder.oninput = () => search(folder.value);
+folder.onblur = () => {
+	if (!results.hidden) dismiss();
+};
+folder.onclick = () => {
+	if (results.hidden) {
+		focusField(folder);
+		search();
+	}
+};
+$('#browse').onmousedown = event => event.preventDefault();
+$('#browse').onclick = () => {
+	focusField(folder);
+	if (results.hidden) search();
+	else dismiss();
+};
+
+$('#new').onclick = () => {
+	if (!results.hidden) dismiss();
+	nameField.disabled = nameField.hidden = !nameField.hidden;
+	$('#new').textContent = nameField.hidden ? '+ New folder' : 'Cancel';
+	$('#new').setAttribute('aria-expanded', !nameField.hidden);
+	if (nameField.hidden) focusField(folder);
+	else focusField(nameField);
+};
+nameField.oninput = () => nameField.setCustomValidity(nameField.value.trim() ? '' : 'Enter a folder name.');
+
+// Keep the list in place until the footer button receives its click.
+$('footer').onmousedown = event => {
+	if (!results.hidden) event.preventDefault();
+};
+document.addEventListener('keydown', event => {
+	if (event.isComposing || fields.disabled || event.defaultPrevented) return;
+	const command = event.metaKey || event.ctrlKey;
+	const key = event.key;
+	if (command && key === 'Enter') {
+		event.preventDefault();
+		form.requestSubmit();
+	} else if (event.altKey && !command && /^Digit[123]$/.test(event.code)) {
+		event.preventDefault();
+		focusField([$('#title'), $('#url'), folder][Number(event.code.at(-1)) - 1]);
+	} else if (key === 'Escape') {
+		event.preventDefault();
+		if (!results.hidden) choose(selected);
+		else if (!nameField.hidden) $('#new').click();
+		else window.close();
+	} else if (event.target === folder && ['ArrowUp', 'ArrowDown'].includes(key)) {
+		event.preventDefault();
+		if (results.hidden) search();
+		else if (matches.length) highlight((cursor + (key === 'ArrowUp' ? -1 : 1) + matches.length) % matches.length);
+	} else if (event.target === folder && !results.hidden && key === 'Enter') {
+		event.preventDefault();
+		if (matches.length) choose(matches[cursor]);
+	}
 });
 
-function init() {
-	getActiveTab();
-	getBookmarks();
-	initEvents();
-	document.getElementsByClassName("js-select-folder")[0].focus();
+function showError(error) {
+	$('#error').textContent = error.message;
 }
 
-var tabTitle, tabUrl, favIconUrl, selectedText;
-var newFolderOnSave = false;
-
-function getActiveTab() {
-	//Get active tab title and URL
-	//Append any selected text to title
-	chrome.tabs.query({ active: true, currentWindow: true }, function (tab) {
-		// This receives a message from the window with any selected text on-page
-		// A long-winded hack in order to make this functionality possible
-		chrome.tabs.sendMessage(tab[0].id, { method: "getSelection" }, function (response) {
-			if (response) {
-				selectedText = response.data;
-			}
-
-			//Find favicon url, which is an element of Chrome's tab API
-			//Set it to background image of icon
-			favIconUrl = tab[0].favIconUrl;
-			if (favIconUrl !== undefined) {
-				$('.icon-title').text('').css('background-image', 'url(' + favIconUrl + ')');
-			}
-
-			//Find url and title, also Chrome tab API
-			tabUrl = tab[0].url;
-			tabTitle = tab[0].title;
-
-			//Set input values
-			$('.js-input-url').val(tabUrl);
-			//If there's selected text, prepend it to beginning of title in quotes
-			if (selectedText) {
-				$('.js-input-title').val('"' + selectedText + '" - ' + tabTitle);
-			} else {
-				$('.js-input-title').val(tabTitle);
-			}
-
-		}); // eo tabs.sendMessage
-	}); // eo tabs.query
-
-} //eo getActiveTab
-
-var select2open = false;
-var updateOnSave = false; // Flag Used to determine if we're creating a new or updating an existing bookmark
-var activeBookmark = false;
-var allFolders = new Array();
-
-function getBookmarks() {
-
-	$(document).on('click', '.js-use-this-folder', function (e) {
-		e.preventDefault();
-		$('.js-select-folder').val($(this).data('id')).trigger('change');
-	});
-
-	var bookmarksBarId;
-	//Get bookmarks and create dropdown menu
-	chrome.bookmarks.getTree(function (bookmarkTreeNode) {
-		bookmarksBarId = bookmarkTreeNode[0].children[0].id;
-		getBookmarkFoldersWithin(bookmarksBarId);
-	});
-
-	function getBookmarkFoldersWithin(bookmarksBarId) {
-		//Get bookmarks and create dropdown menu
-		chrome.bookmarks.getTree(function (bookmarkTreeNode) {
-			// console.log("All Bookmarks Object:", bookmarkTreeNode[0]);
-			var bookmarksObj = bookmarkTreeNode[0];
-			getBookmarksWithin(bookmarksObj);
-
-			function getBookmarksWithin(folderObj) {
-				try {
-					var folderTitle = folderObj.title;
-					var folderChildren = folderObj.children;
-
-					//If folder exists (might be empty)
-					if (folderChildren) {
-						addFolderOption(folderObj);
-
-						// If folder has children
-						if (folderChildren.length && folderChildren.length > 0) {
-							for (var c = 0; c < folderChildren.length; c++) {
-								getBookmarksWithin(folderChildren[c]);
-							}
-						}
-					}
-					//else, this is a bookmark, and which we should check against current URL
-					else {
-						var bookmarkUrl = folderObj.url;
-						if (
-							bookmarkUrl == tabUrl ||
-							(bookmarkUrl && tabUrl && bookmarkUrl.split('#')[ 0 ] == tabUrl.split('#')[ 0 ])
-						) {
-							// Check for hash differences, which Google doesn't do.
-							activeBookmark = folderObj;
-							updateOnSave = true;
-							$(".save-btn").val("Update");
-							$(".popup-body").addClass("is-update-mode");
-
-							// Log a message to the console
-							console.log(
-								`Bookmark already exists in folder: "${folderObj.title}" (ID: ${folderObj.parentId})`
-							);
-						}
-					}
-				} catch (e) {
-					error(e);
-				}
-			} //eo getBookmarksWithin
-
-			function addFolderOption(folderObj) {
-				var folderTitle = folderObj.title;
-
-				if (folderTitle !== "") {
-					var folderId = parseInt(folderObj.id);
-
-					if (folderObj.dateGroupModified) {
-						//Only want to sort modifiable folders
-						allFolders[allFolders.length] = folderObj;
-					}
-
-					var option = $('<option>');
-					option.text(decodeEntities(folderTitle));
-					option.attr('value', folderId);
-
-					$('.js-select-folder').append(option);
-				}
-
-			} //eo addFolderOption
-
-
-			$('.js-select-folder').select2({
-					escapeMarkup: function (text) {
-						return text;
-				}
-				})
-				.on("select2:open", function () {
-					select2open = true;
-					$('html, body').css('height', '365px');
-					$('.select2-search__field').attr('placeholder', 'Search for a folder...');
-				})
-				.on("select2:close", function () {
-					$('html, body').css('height', '190px');
-					setTimeout(function () {
-						select2open = false;
-					}, 100);
-				});
-
-			function compare(a, b) {
-				return b.dateGroupModified - a.dateGroupModified;
-			}
-
-			if (allFolders) {
-				//Add buttons for recently-saved folders
-				//TODO: this should be adjused to use the first one if activeBookmark is true
-				allFolders.sort(compare);
-				// console.log(allFolders);
-
-				//except not for the first one.
-				for (var f = 1; f < 4; f++) {
-					var button = $('<button class="js-use-this-folder recent-folder-btn">');
-					button.attr("data-id", parseInt(allFolders[f].id));
-					button.text(allFolders[f].title);
-					$(".js-recent-folders").append(button);
-				}
-			}
-
-			if (activeBookmark !== false) {
-				$(".js-input-title").val(activeBookmark.title);
-				$(".js-select-folder").val(activeBookmark.parentId).trigger("change");
-			} else {
-				$(".js-select-folder").val(allFolders[0].id).trigger("change");
-			}
-		}); //eo select2 init
-	} //eo chrome.bookmarks.getTree
-} //eo getBookmarks()
-
-function initEvents() {
-	//Bind save event
-	//This should use an updated tabTitle and tabUrl value
-	$(".js-save-btn").on("click", function () {
-		var folderId = $(".js-select-folder").val();
-		tabTitle = $(".js-input-title").val();
-		tabUrl = $(".js-input-url").val();
-
-		//If we're saving this to an existing folder
-		if (newFolderOnSave == false) {
-			if (updateOnSave == false) {
-				chrome.bookmarks.create({ parentId: folderId, title: tabTitle, url: tabUrl });
-			}
-			if (updateOnSave == true) {
-				chrome.bookmarks.update(activeBookmark.id, { title: tabTitle, url: tabUrl });
-				chrome.bookmarks.move(activeBookmark.id, { parentId: folderId });
-			}
-		}
-
-		//If we're saving it to a new folder
-		else if (newFolderOnSave == true) {
-			var newFolderName = $(".js-input-new-folder").val();
-
-			//Create the folder, and save the bookmark within the callback
-			chrome.bookmarks.create(
-				{ title: newFolderName, parentId: folderId },
-				function (newBookmarkFolder) {
-					folderId = newBookmarkFolder.id;
-					//Afterwards, we'll save it to the new folder.
-					//How we save it depends on whether we're moving it or saving a brand new bookmark
-					if (updateOnSave == false) {
-						chrome.bookmarks.create({
-							parentId: folderId,
-							title: tabTitle,
-							url: tabUrl,
-						});
-					} else if (updateOnSave == true) {
-						chrome.bookmarks.update(activeBookmark.id, {
-							title: tabTitle,
-							url: tabUrl,
-						});
-						//Only title and url are supported for update function, so we'll delete then create
-						chrome.bookmarks.move(activeBookmark.id, { parentId: folderId });
-					}
-				}
-			);
-		}
-
-		//All set
+async function perform(action) {
+	if (fields.disabled) return;
+	fields.disabled = true;
+	$('#error').textContent = '';
+	try {
+		await action();
 		window.close();
-	});
-
-	$(".js-delete-btn").on("click", function () {
-		chrome.bookmarks.remove(activeBookmark.id, function () {
-			//All set
-			window.close();
-		});
-	});
-
-	$(".js-new-folder-btn").on("click", function () {
-		if (newFolderOnSave == false) {
-			$("body").addClass("is-new-folder-mode");
-			newFolderOnSave = true;
-			$(this).text("Cancel");
-			$(".js-input-new-folder").trigger("focus");
-		} else {
-			$("body").removeClass("is-new-folder-mode");
-			newFolderOnSave = false;
-			$(this).text("New Folder");
-			$("html, body").css("height", "190px");
-		}
-	});
-
-	$(document).keydown(function (e) {
-		// Enter Key
-		if (e.keyCode == 13) {
-			if ($(".select2-container--focus").length > 0) {
-				return;
-			} else {
-				$(".js-save-btn").trigger("click");
-			}
-			// Escape Key
-		} else if (e.keyCode == 27) {
-			if (select2open == true) {
-				return;
-			} else {
-				window.close();
-			}
-			// Tab Key
-			// Needed to add some extra support for select2 menu to open
-		} else if (e.keyCode == 9) {
-			setTimeout(function (e) {
-				if ($('.select2-container--focus').length > 0) {
-					$('.js-select-folder').select2('open');
-				}
-			}, 1);
-		}
-	})
-
-	//Manages focus states to support special styling
-	$(document).on('focus', 'input, select', function (e) {
-		$('.is-focused').removeClass('is-focused');
-		if ($(this).closest('.input-group').length > 0) {
-			$(this).closest('.input-group').addClass('is-focused');
-		} else if ($(this).closest('.select2-container').length > 0) {
-			$('.select2-group').addClass('is-focused');
-		}
-	});
-
-} //eo initEvents
-
-function error(e) {
-	console.log('This is an error from the Bookmark Pro extension. Please report it as bug on https://github.com/learn2reid/bookmark-pro', e);
+	} catch (error) {
+		fields.disabled = false;
+		showError(error);
+	}
 }
 
-//Helper Functions
-var decodeEntities = (function () {
-	var element = document.createElement('div');
-	function decodeHTMLEntities(str) {
-		if (str && typeof str === 'string') {
-			// strip script/html tags
-			str = str.replace(/<script[^>]*>([\S\s]*?)<\/script>/gmi, '');
-			str = str.replace(/<\/?\w(?:[^"'>]|"[^"]*"|'[^']*')*>/gmi, '');
-			element.innerHTML = str;
-			str = element.textContent;
-			element.textContent = '';
-		}
-		return str;
+$('#remove').onclick = () => perform(() => chrome.bookmarks.remove(bookmark.id));
+form.onsubmit = event => {
+	event.preventDefault();
+	if (!results.hidden) {
+		if (!matches.length) return;
+		choose(matches[cursor]);
 	}
-	return decodeHTMLEntities;
-})();
+	const data = { title: $('#title').value, url: $('#url').value.trim() };
+	perform(async () => {
+		const api = chrome.bookmarks;
+		if (!nameField.hidden) {
+			const created = await api.create({ parentId: selected.id, title: nameField.value.trim() });
+			const item = { id: created.id, title: created.title, path: selected.path + ' › ' + created.title };
+			folders.push(item);
+			nameField.disabled = nameField.hidden = true;
+			$('#new').textContent = '+ New folder';
+			$('#new').setAttribute('aria-expanded', false);
+			selected = item;
+			dismiss();
+		}
+		const parentId = selected.id;
+		if (bookmark) {
+			await api.update(bookmark.id, data);
+			if (parentId !== bookmark.parentId) await api.move(bookmark.id, { parentId });
+		} else {
+			await api.create({ ...data, parentId });
+		}
+		// Remember title-only updates too. A storage failure must never cause a duplicate save.
+		try {
+			const usage = Object.fromEntries(recent.slice(0, 21).map(f => [f.id, f.modified]));
+			usage[parentId] = Date.now();
+			localStorage.setItem('usage', JSON.stringify(usage));
+		} catch (error) { console.warn(error); }
+	});
+};
+
+async function init() {
+	preferences();
+	const [[tab], [root]] = await Promise.all([
+		chrome.tabs.query({ active: true, currentWindow: true }), chrome.bookmarks.getTree()
+	]);
+	if (!tab?.url) throw new Error('This tab has no URL to bookmark.');
+	({ folders, recent, selected, bookmark } = indexTree(root, tab.url, JSON.parse(localStorage.getItem('usage') || '{}')));
+	if (!selected) throw new Error('No editable bookmark folders found.');
+	const favicon = $('#favicon');
+	if (tab.favIconUrl && /^(https?:|data:image\/)/i.test(tab.favIconUrl)) {
+		favicon.onload = () => {
+			favicon.hidden = false;
+			$('.title-icon').hidden = true;
+		};
+		favicon.src = tab.favIconUrl;
+	}
+	const selection = bookmark ? null : await chrome.tabs.sendMessage(tab.id, { method: 'getSelection' }).catch(() => null);
+	$('#title').value = bookmark?.title ?? (selection?.data ? '"' + selection.data + '" - ' + tab.title : tab.title);
+	$('#url').value = bookmark?.url ?? tab.url;
+	$('#remove').hidden = !bookmark;
+	$('#save span').textContent = bookmark ? 'Update' : 'Add';
+	$('kbd').textContent = mac ? '⌘ ↵' : 'Ctrl ↵';
+	[$('#title'), $('#url'), folder].forEach((input, i) => {
+		if (input !== folder) input.title = (mac ? '⌥ ' : 'Alt ') + (i + 1);
+		input.setAttribute('aria-keyshortcuts', 'Alt+' + (i + 1));
+	});
+	fields.disabled = false;
+	choose(selected);
+}
+
+init().catch(showError);
